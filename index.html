@@ -303,7 +303,7 @@ function calc(s){
 const onTransit=code=>S.sales.filter(s=>s.status==='pendiente').reduce((a,s)=>a+s.items.filter(i=>i.code===code).reduce((b,i)=>b+i.qty,0),0);
 
 let t10=setTimeout(()=>{if(!loaded.p)setStatus('Tardando en conectar… los datos pueden estar desactualizados.',true)},10000);
-const onErr=()=>setStatus('Se perdió la conexión con los datos.',true);
+const onErr=e=>setStatus('Error con los datos: '+((e&&(e.message||e.code))||'desconocido'),true);
 DB.collection('products').onSnapshot(sn=>{S.products=sn.docs.map(d=>d.data()).sort((a,b)=>a.code.localeCompare(b.code));
   if(!sn.metadata.fromCache){loaded.p=true;clearTimeout(t10);setStatus(DB.local?'Modo prueba (datos solo en este navegador; falta configurar Supabase)':'● Sincronizado con todo el equipo')}render()},onErr);
 DB.collection('sales').onSnapshot(sn=>{S.sales=sn.docs.map(d=>d.data()).sort((a,b)=>a.invoice.localeCompare(b.invoice));render()},onErr);
