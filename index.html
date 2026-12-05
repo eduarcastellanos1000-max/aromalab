@@ -4,7 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aroma Lab · Gestión</title>
-<link rel="icon" href="img/logo.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1b1b1b">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aroma Lab">
 <meta property="og:title" content="Aroma Lab · Gestión">
 <meta property="og:image" content="thumb.jpg">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -89,7 +95,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 </head>
 <body>
 
-<img class="banner" src="img/portada.png" alt="Aroma Lab · El laboratorio del aroma">
+<img class="banner" src="portada.png" alt="Aroma Lab · El laboratorio del aroma">
 <nav id="nav">
   <button data-tab="inventario" class="on">📦 Inventario</button>
   <button data-tab="ventas">🧾 Ventas</button>
@@ -166,6 +172,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 <div id="dlg-root"></div>
 
 <script>
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 (async function(){
 const $=s=>document.querySelector(s);
 const money=n=>'$'+(Math.round((n+Number.EPSILON)*100)/100).toFixed(2);
@@ -250,7 +257,7 @@ function ensureLogin(sb){
     if(data&&data.session)return resolve();
     const r=$('#dlg-root');
     r.innerHTML=`<div class="overlay top" style="z-index:90;background:var(--paper)"><div class="modal sm" style="text-align:center">
-      <img src="img/logo.png" alt="" style="width:130px;height:130px;object-fit:contain">
+      <img src="logo.png" alt="" style="width:130px;height:130px;object-fit:contain">
       <form id="lg" class="grid" style="text-align:left"><div><label>Correo</label><input id="lg-mail" type="email" required autocomplete="username"></div>
       <div><label>Contraseña</label><input id="lg-pass" type="password" required autocomplete="current-password"></div>
       <div id="lg-err" class="neg small"></div><button class="btn" type="submit">Entrar</button></form></div></div>`;
@@ -489,7 +496,7 @@ function openInvoice(invoice,fallback){
   const s=S.sales.find(x=>x.invoice===invoice)||fallback;if(!s)return;
   $('#modal-root').innerHTML=`<div class="overlay"><div class="modal">
     <div class="invoice">
-      <div class="head"><img src="img/logo.png" alt=""><div><div style="font-family:var(--hand);font-size:30px;line-height:1">Aroma Lab</div><div class="muted small">El laboratorio del aroma</div></div>
+      <div class="head"><img src="logo.png" alt=""><div><div style="font-family:var(--hand);font-size:30px;line-height:1">Aroma Lab</div><div class="muted small">El laboratorio del aroma</div></div>
         <div class="sp"></div><div style="text-align:right"><b style="font-size:20px">${esc(s.invoice)}</b><br><span class="muted small">${fmtDate(s.date)}</span></div></div>
       <div class="meta">
         <div><b>Cliente</b>${esc(s.client)}</div><div><b>Número</b>${esc(s.phone)}</div>
