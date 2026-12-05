@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aroma Lab · Gestión</title>
+<link rel="icon" href="img/logo.png">
+<meta property="og:title" content="Aroma Lab · Gestión">
+<meta property="og:image" content="thumb.jpg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f7f3ea; --paper2:#efe9db; --ink:#1b1b1b; --amber:#f2a61d; --amber-l:#fbe3a8; --amber-d:#c9820a;
+  --ok:#2f8f4e; --bad:#c0392b; --muted:#6b665c; --line:#d9d2c0;
+  --hand:'Caveat Brush','Segoe Print','Comic Sans MS',cursive; --body:'Montserrat','Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4}
+.banner{width:100%;height:auto;max-width:1500px;margin:0 auto;display:block;border-bottom:3px solid var(--ink)}
+nav{position:sticky;top:0;z-index:20;background:var(--ink);display:flex;gap:4px;padding:8px 10px;overflow-x:auto}
+nav button{flex:1 0 auto;background:transparent;color:#fff;border:2px solid transparent;border-radius:10px;padding:9px 14px;font:700 14px var(--body);cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--amber);color:var(--ink)}
+nav button .badge{background:var(--bad);color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;margin-left:5px}
+#status{font-size:12px;text-align:center;padding:4px;background:var(--paper2);color:var(--muted)}
+#status.err{background:#f6c4bd;color:var(--bad);font-weight:700}
+main{max-width:1100px;margin:0 auto;padding:18px 14px 80px}
+h2{font-family:var(--hand);font-size:34px;font-weight:400;margin:6px 0 12px;letter-spacing:.5px}
+h3{font-family:var(--hand);font-size:24px;font-weight:400;margin:0 0 10px}
+.card{background:#fffdf7;border:2px solid var(--ink);border-radius:14px;padding:16px;box-shadow:4px 4px 0 var(--ink);margin-bottom:20px}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px}
+input,select{width:100%;padding:10px 11px;border:2px solid var(--ink);border-radius:10px;background:#fff;font:500 15px var(--body);color:var(--ink)}
+input:focus,select:focus{outline:3px solid var(--amber-l);border-color:var(--amber-d)}
+input[readonly]{background:var(--paper2)}
+.btn{background:var(--amber);color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:9px 16px;font:700 14px var(--body);cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:none}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn.sec{background:#fff}.btn.ok{background:var(--ok);color:#fff}.btn.bad{background:#fff;color:var(--bad)}
+.btn.wa{background:#25d366}.btn.sm{padding:5px 10px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end}.sp{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;text-align:left;color:var(--muted);padding:8px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.num{text-align:right;white-space:nowrap}
+.tw{overflow-x:auto}
+.code{font-family:var(--hand);font-size:19px;background:var(--amber-l);border:2px solid var(--ink);border-radius:8px;padding:0 8px;white-space:nowrap}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;border:2px solid var(--ink)}
+.tag.pend{background:var(--amber-l)}.tag.ok{background:#bfe8cb}.tag.bad{background:#f6c4bd}
+.pos{color:var(--ok);font-weight:700}.neg{color:var(--bad);font-weight:700}
+.muted{color:var(--muted)}.small{font-size:12px}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:20px}
+.stat{background:#fffdf7;border:2px solid var(--ink);border-radius:12px;padding:12px 14px;box-shadow:3px 3px 0 var(--ink)}
+.stat b{display:block;font-family:var(--hand);font-size:30px;font-weight:400;line-height:1.1}
+.stat span{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700}
+.stat.hi{background:var(--amber)}.stat.hi span{color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{border:2px solid var(--ink);background:#fff;border-radius:99px;padding:6px 14px;font:700 13px var(--body);cursor:pointer}
+.chip.on{background:var(--ink);color:#fff}
+.deliv{border:2px solid var(--ink);border-radius:12px;background:#fffdf7;padding:14px;margin-bottom:12px;box-shadow:3px 3px 0 var(--ink)}
+.deliv.late{border-color:var(--bad);box-shadow:3px 3px 0 var(--bad)}
+.deliv .top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.item-row{display:grid;grid-template-columns:2.4fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+.empty{text-align:center;padding:28px 10px;color:var(--muted)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
+.overlay.top{z-index:80;align-items:center}
+.modal{background:var(--paper);border:3px solid var(--ink);border-radius:16px;max-width:640px;width:100%;padding:18px;margin:auto}
+.modal.sm{max-width:420px}
+.invoice{background:#fff;border:2px solid var(--ink);border-radius:10px;padding:18px}
+.invoice .head{display:flex;align-items:center;gap:14px;border-bottom:3px solid var(--amber);padding-bottom:12px;margin-bottom:12px}
+.invoice .head img{width:90px;height:90px;object-fit:contain}
+.invoice .meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:14px;margin-bottom:12px}
+.invoice .meta div b{display:block;font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.5px}
+.invoice .tot{text-align:right;font-family:var(--hand);font-size:30px;margin-top:10px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 20px;border-radius:99px;z-index:99;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:90vw;text-align:center}
+.hint{background:var(--amber-l);border:2px dashed var(--amber-d);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+.sec{display:none}.sec.on{display:block}
+@media(max-width:640px){
+  .item-row{grid-template-columns:1fr 1fr}
+  .item-row .full{grid-column:1/-1}
+  h2{font-size:28px}
+}
+</style>
+</head>
+<body>
+
+<img class="banner" src="img/portada.png" alt="Aroma Lab · El laboratorio del aroma">
+<nav id="nav">
+  <button data-tab="inventario" class="on">📦 Inventario</button>
+  <button data-tab="ventas">🧾 Ventas</button>
+  <button data-tab="entregas">🚚 Entregas <span class="badge" id="badge" hidden></span></button>
+  <button data-tab="ganancias">💰 Ganancias</button>
+</nav>
+<div id="status">Conectando…</div>
+
+<main>
+  <section id="t-inventario" class="sec on">
+    <h2>Inventario</h2>
+    <div class="card">
+      <h3 id="pf-title">Agregar producto</h3>
+      <form id="pform" class="grid g2">
+        <div style="grid-column:span 2"><label>Nombre del producto</label><input id="p-name" required placeholder="Ej: Club de Nuit Intense 100ml"></div>
+        <div><label>Costo ($)</label><input id="p-cost" type="number" step="0.01" min="0" required placeholder="5.00"></div>
+        <div><label>Precio de venta ($)</label><input id="p-price" type="number" step="0.01" min="0" required placeholder="20.00"></div>
+        <div><label>Cantidad en stock</label><input id="p-stock" type="number" step="1" min="0" required placeholder="10"></div>
+        <div><label>Ganancia si se vende sola</label><input id="p-preview" readonly value="—"></div>
+        <div class="row" style="align-items:end"><button class="btn" type="submit" id="p-save">Guardar producto</button><button class="btn sec" type="button" id="p-cancel" hidden>Cancelar</button></div>
+      </form>
+      <p class="muted small" style="margin:10px 0 0">El código (AL-001, AL-002…) se asigna solo, en orden.</p>
+    </div>
+    <div class="card"><div class="tw" id="inv-table"></div></div>
+  </section>
+
+  <section id="t-ventas" class="sec">
+    <div class="row"><h2 class="sp">Ventas</h2><button class="btn" id="new-sale">+ Nueva venta</button></div>
+    <div class="stats" id="sales-stats"></div>
+    <div class="card"><div class="tw" id="sales-table"></div></div>
+  </section>
+
+  <section id="t-entregas" class="sec">
+    <h2>Entregas</h2>
+    <div class="chips" id="deliv-chips">
+      <button class="chip on" data-f="pendiente">Pendientes</button>
+      <button class="chip" data-f="entregada">Entregadas</button>
+      <button class="chip" data-f="fallida">Fallidas</button>
+    </div>
+    <div id="deliv-list"></div>
+  </section>
+
+  <section id="t-ganancias" class="sec">
+    <h2>Ganancias, costos y gastos</h2>
+    <div class="row" style="margin-bottom:14px">
+      <div><label>Periodo</label><input type="month" id="period" style="width:auto"></div>
+      <button class="btn sec sm" id="period-all">Ver todo</button>
+      <div class="sp"></div>
+      <div><label>Envío por pedido ($)</label><input type="number" step="0.01" id="set-ship" style="width:110px"></div>
+      <div><label>Comisión (% del precio)</label><input type="number" step="0.1" id="set-fee" style="width:110px"></div>
+    </div>
+    <div class="hint">La ganancia real solo cuenta pedidos <b>entregados</b>. Los pendientes se muestran aparte como “por confirmar”. Los cambios de envío/% aplican a ventas nuevas.</div>
+    <div class="stats" id="profit-stats"></div>
+
+    <div class="card"><h3>Ganancia por venta</h3><div class="tw" id="profit-table"></div></div>
+    <div class="card"><h3>Ganancia por producto</h3><div class="tw" id="prod-profit"></div></div>
+
+    <div class="card">
+      <h3>Gastos adicionales</h3>
+      <form id="eform" class="grid g2" style="margin-bottom:14px">
+        <div><label>Fecha</label><input type="date" id="e-date" required></div>
+        <div><label>Tipo</label>
+          <select id="e-cat"><option>Publicidad</option><option>Desperdicio</option><option>Entrega fallida</option><option>Materia prima</option><option>Otro</option></select></div>
+        <div style="grid-column:span 2"><label>Descripción</label><input id="e-desc" placeholder="Ej: Anuncio en Instagram"></div>
+        <div><label>Monto ($)</label><input id="e-amt" type="number" step="0.01" min="0" required></div>
+        <div class="row" style="align-items:end"><button class="btn" type="submit">Agregar gasto</button></div>
+      </form>
+      <div class="tw" id="exp-table"></div>
+    </div>
+  </section>
+</main>
+
+<div id="modal-root"></div>
+<div id="dlg-root"></div>
+
+<script>
+(async function(){
+const $=s=>document.querySelector(s);
+const money=n=>'$'+(Math.round((n+Number.EPSILON)*100)/100).toFixed(2);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const fmtDate=iso=>{if(!iso)return '';const d=new Date(iso+'T12:00:00');return d.getDate()+' '+MESES[d.getMonth()].slice(0,3)+' '+d.getFullYear()};
+const fmtLong=iso=>{const d=new Date(iso+'T12:00:00');return DIAS[d.getDay()]+' '+d.getDate()+' de '+MESES[d.getMonth()]};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+function setStatus(t,err){const s=$('#status');s.textContent=t;s.className=err?'err':''}
+
+/* ---------- diálogos propios (el visor no permite confirm/prompt/alert) ---------- */
+function dlg({title,msg,input,def,ok='Aceptar',cancel='Cancelar'}){
+  return new Promise(res=>{
+    const r=$('#dlg-root');
+    r.innerHTML=`<div class="overlay top"><div class="modal sm"><h3>${esc(title||'')}</h3><p style="margin:0 0 12px">${esc(msg||'')}</p>
+      ${input?`<input id="dlg-in" type="number" step="0.01" min="0" value="${esc(def??'')}" style="margin-bottom:12px">`:''}
+      <div class="row end">${cancel?`<button class="btn sec" id="dlg-no">${cancel}</button>`:''}<button class="btn" id="dlg-ok">${ok}</button></div></div></div>`;
+    const done=v=>{r.innerHTML='';res(v)};
+    $('#dlg-ok').onclick=()=>done(input?$('#dlg-in').value:true);
+    if(cancel)$('#dlg-no').onclick=()=>done(input?null:false);
+    if(input)$('#dlg-in').focus();
+  });
+}
+const confirmD=(msg,ok)=>dlg({title:'¿Seguro?',msg,ok:ok||'Sí, continuar'});
+const alertD=msg=>dlg({title:'Aviso',msg,cancel:null});
+
+/* ---------- capa de datos: base compartida (o respaldo local si se abre suelto) ---------- */
+function makeLocalShim(){
+  const K='aromalab_local_db';
+  const load=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}};
+  const ls=[];const persist=o=>{localStorage.setItem(K,JSON.stringify(o));ls.forEach(f=>f())};
+  const sd=(id,data)=>({id,exists:data!==undefined,data:()=>data,metadata:{fromCache:false}});
+  const rid=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const docRef=(p)=>({id:p.split('/').pop(),path:p,
+    async get(){return sd(p.split('/').pop(),load()[p])},
+    async set(d){const o=load();o[p]=JSON.parse(JSON.stringify(d));persist(o)},
+    async update(d){const o=load();if(!o[p])throw {code:'invalid_argument'};o[p]=Object.assign({},o[p],d);persist(o)},
+    async delete(){const o=load();delete o[p];persist(o)},
+    async acquire(){return {acquired:true}},
+    onSnapshot(n){const f=()=>n(sd(p.split('/').pop(),load()[p]));ls.push(f);setTimeout(f);return()=>{}}});
+  const colRef=name=>{
+    const mk=()=>({docs:Object.entries(load()).filter(([p])=>p.startsWith(name+'/')&&p.split('/').length===2).map(([p,d])=>sd(p.split('/')[1],d)),metadata:{fromCache:false}});
+    return {path:name,doc:id=>docRef(name+'/'+(id||rid())),async get(){return mk()},
+      onSnapshot(n){const f=()=>n(mk());ls.push(f);setTimeout(f);return()=>{}}};
+  };
+  return {doc:docRef,collection:colRef,local:true};
+}
+/* ---------- Supabase: adaptador con la misma interfaz (doc/collection/onSnapshot/acquire) ---------- */
+function makeSupabaseDB(sb){
+  const sd=(id,data)=>({id,exists:data!==undefined,data:()=>data,metadata:{fromCache:false}});
+  const err=e=>({code:(e&&(e.code==='42501'||e.status===401||e.status===403))?'invalid_argument':'unavailable',message:(e&&e.message)||'Error de conexión'});
+  const bus={};  // refrescos locales inmediatos tras escribir
+  const notify=col=>(bus[col]||[]).forEach(f=>f());
+  const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  function watch(col,fetchFn,next,errCb){
+    let alive=true,t=null;
+    const run=async()=>{try{const s=await fetchFn();if(alive)next(s)}catch(e){if(errCb)errCb(err(e))}};
+    (bus[col]=bus[col]||[]).push(run);
+    run();
+    const ch=sb.channel('c-'+col+'-'+rid()).on('postgres_changes',{event:'*',schema:'public',table:'aromalab_kv',filter:'col=eq.'+col},()=>{clearTimeout(t);t=setTimeout(run,150)}).subscribe();
+    return()=>{alive=false;sb.removeChannel(ch);bus[col]=(bus[col]||[]).filter(f=>f!==run)};
+  }
+  const getDoc=async(col,id)=>{const {data,error}=await sb.from('aromalab_kv').select('data').eq('col',col).eq('id',id).maybeSingle();if(error)throw err(error);return sd(id,data?data.data:undefined)};
+  const docRef=(col,id)=>({id,path:col+'/'+id,
+    get:()=>getDoc(col,id),
+    async set(d){const {error}=await sb.from('aromalab_kv').upsert({col,id,data:d,updated_at:new Date().toISOString()});if(error)throw err(error);notify(col)},
+    async update(d){const cur=await getDoc(col,id);if(!cur.exists)throw {code:'invalid_argument',message:'El registro ya no existe.'};await this.set({...cur.data(),...d})},
+    async delete(){const {error}=await sb.from('aromalab_kv').delete().eq('col',col).eq('id',id);if(error)throw err(error);notify(col)},
+    async acquire({holder,ttlMs}){const {data,error}=await sb.rpc('aromalab_acquire_lock',{p_name:col+'/'+id,p_holder:holder,p_ttl_ms:ttlMs||3000});if(error)throw err(error);return {acquired:!!data}},
+    onSnapshot:(next,errCb)=>watch(col,()=>getDoc(col,id),next,errCb)});
+  const getCol=async name=>{const {data,error}=await sb.from('aromalab_kv').select('id,data').eq('col',name);if(error)throw err(error);return {docs:data.map(r=>sd(r.id,r.data)),metadata:{fromCache:false}}};
+  return {collection:name=>({path:name,doc:id=>docRef(name,id||rid()),get:()=>getCol(name),onSnapshot:(n,e)=>watch(name,()=>getCol(name),n,e)}),
+          doc:p=>{const [c,i]=p.split('/');return docRef(c,i)}};
+}
+function ensureLogin(sb){
+  return new Promise(async resolve=>{
+    const {data}=await sb.auth.getSession();
+    if(data&&data.session)return resolve();
+    const r=$('#dlg-root');
+    r.innerHTML=`<div class="overlay top" style="z-index:90;background:var(--paper)"><div class="modal sm" style="text-align:center">
+      <img src="img/logo.png" alt="" style="width:130px;height:130px;object-fit:contain">
+      <form id="lg" class="grid" style="text-align:left"><div><label>Correo</label><input id="lg-mail" type="email" required autocomplete="username"></div>
+      <div><label>Contraseña</label><input id="lg-pass" type="password" required autocomplete="current-password"></div>
+      <div id="lg-err" class="neg small"></div><button class="btn" type="submit">Entrar</button></form></div></div>`;
+    $('#lg').onsubmit=async e=>{
+      e.preventDefault();
+      const {error}=await sb.auth.signInWithPassword({email:$('#lg-mail').value.trim(),password:$('#lg-pass').value});
+      if(error){$('#lg-err').textContent='Correo o contraseña incorrectos.';return}
+      r.innerHTML='';resolve();
+    };
+  });
+}
+let DB=null;
+const cfg=window.AROMALAB_CONFIG||{};
+const hasCfg=cfg.url&&cfg.anonKey&&!/TU-|PEGA/i.test(cfg.url+cfg.anonKey);
+if(hasCfg){
+  if(!window.supabase){setStatus('No se pudo cargar Supabase. Revisá tu internet.',true);return}
+  const sb=window.supabase.createClient(cfg.url,cfg.anonKey);
+  await ensureLogin(sb);
+  DB=makeSupabaseDB(sb);
+  const out=document.createElement('button');out.textContent='Salir';
+  out.onclick=async()=>{await sb.auth.signOut();location.reload()};
+  $('#nav').appendChild(out);
+}else DB=makeLocalShim();
+const HOLDER='h'+Math.random().toString(36).slice(2);
+async function withLock(fn){
+  for(let i=0;i<24;i++){
+    const r=await DB.doc('meta/lock').acquire({holder:HOLDER,ttlMs:3000});
+    if(r.acquired)return fn();
+    await sleep(500);
+  }
+  throw new Error('Otro dispositivo está guardando. Probá de nuevo.');
+}
+async function guard(fn){
+  try{return await fn()}catch(e){
+    const c=e&&e.code;
+    toast(c==='invalid_argument'?'No tenés permiso para editar. Pedí acceso de Colaborador/Editor.':(e&&e.message)||'No se pudo guardar. Reintentá.');
+    return null;
+  }
+}
+
+/* ---------- estado ---------- */
+const S={products:[],sales:[],expenses:[],settings:{shipping:4,feePct:1}};
+let loaded={p:false};
+let tab='inventario',delivFilter='pendiente',period='';
+const unitProfit=p=>p.price-p.cost-S.settings.shipping-p.price*S.settings.feePct/100;
+function calc(s){
+  const revenue=s.total,cost=s.items.reduce((a,i)=>a+i.qty*i.cost,0),shipping=s.shipping,fee=revenue*s.feePct/100;
+  return {revenue,cost,shipping,fee,profit:revenue-cost-shipping-fee};
+}
+const onTransit=code=>S.sales.filter(s=>s.status==='pendiente').reduce((a,s)=>a+s.items.filter(i=>i.code===code).reduce((b,i)=>b+i.qty,0),0);
+
+let t10=setTimeout(()=>{if(!loaded.p)setStatus('Tardando en conectar… los datos pueden estar desactualizados.',true)},10000);
+const onErr=()=>setStatus('Se perdió la conexión con los datos.',true);
+DB.collection('products').onSnapshot(sn=>{S.products=sn.docs.map(d=>d.data()).sort((a,b)=>a.code.localeCompare(b.code));
+  if(!sn.metadata.fromCache){loaded.p=true;clearTimeout(t10);setStatus(DB.local?'Modo prueba (datos solo en este navegador; falta configurar Supabase)':'● Sincronizado con todo el equipo')}render()},onErr);
+DB.collection('sales').onSnapshot(sn=>{S.sales=sn.docs.map(d=>d.data()).sort((a,b)=>a.invoice.localeCompare(b.invoice));render()},onErr);
+DB.collection('expenses').onSnapshot(sn=>{S.expenses=sn.docs.map(d=>d.data());render()},onErr);
+DB.doc('meta/settings').onSnapshot(sn=>{if(sn.exists){S.settings=Object.assign({shipping:4,feePct:1},sn.data())}render()},onErr);
+
+/* ---------- navegación ---------- */
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+document.querySelectorAll('#deliv-chips .chip').forEach(c=>c.onclick=()=>{delivFilter=c.dataset.f;render()});
+function render(){
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==='t-'+tab));
+  document.querySelectorAll('#deliv-chips .chip').forEach(c=>c.classList.toggle('on',c.dataset.f===delivFilter));
+  const pend=S.sales.filter(s=>s.status==='pendiente').length;
+  $('#badge').hidden=!pend;$('#badge').textContent=pend;
+  renderInv();renderSales();renderDeliv();renderProfit();
+}
+
+/* ---------- contadores correlativos (bajo candado) ---------- */
+async function nextSeq(kind){
+  const cref=DB.doc('meta/counters');
+  const cs=await cref.get();const cur=cs.exists?(cs.data()[kind]||0):0;
+  const col=kind==='prod'?'products':'sales';
+  const all=await DB.collection(col).get();
+  const mx=all.docs.reduce((m,d)=>Math.max(m,parseInt(d.id.replace(/\D/g,''),10)||0),0);
+  const n=Math.max(cur,mx)+1;
+  const next=Object.assign({},cs.exists?cs.data():{prod:0,inv:0},{[kind]:n});
+  await cref.set(next);
+  return n;
+}
+
+/* ---------- INVENTARIO ---------- */
+let editingCode=null;
+['p-cost','p-price'].forEach(id=>$('#'+id).addEventListener('input',()=>{
+  const c=parseFloat($('#p-cost').value),p=parseFloat($('#p-price').value);
+  $('#p-preview').value=isNaN(c)||isNaN(p)?'—':money(p-c-S.settings.shipping-p*S.settings.feePct/100);
+}));
+$('#pform').onsubmit=async e=>{
+  e.preventDefault();
+  const d={name:$('#p-name').value.trim(),cost:parseFloat($('#p-cost').value),price:parseFloat($('#p-price').value),stock:parseInt($('#p-stock').value,10)};
+  if(!d.name)return;
+  const btn=$('#p-save');btn.disabled=true;
+  const ok=await guard(async()=>{
+    if(editingCode){await DB.doc('products/'+editingCode).update(d)}
+    else await withLock(async()=>{const n=await nextSeq('prod');const code='AL-'+String(n).padStart(3,'0');await DB.doc('products/'+code).set({code,...d})});
+    return true;
+  });
+  btn.disabled=false;
+  if(ok){toast(editingCode?'Producto actualizado':'Producto agregado');resetPForm()}
+};
+function resetPForm(){editingCode=null;$('#pform').reset();$('#p-preview').value='—';$('#pf-title').textContent='Agregar producto';$('#p-cancel').hidden=true;$('#p-save').textContent='Guardar producto'}
+$('#p-cancel').onclick=resetPForm;
+function renderInv(){
+  const el=$('#inv-table');
+  if(!S.products.length){el.innerHTML='<div class="empty">Todavía no hay productos. Agregá el primero arriba ☝️</div>';return}
+  el.innerHTML=`<table><thead><tr><th>Código</th><th>Producto</th><th class="num">Costo</th><th class="num">Precio</th><th class="num">Ganancia c/u*</th><th class="num">Disponible</th><th class="num">En camino</th><th></th></tr></thead><tbody>`+
+  S.products.map(p=>{const t=onTransit(p.code),g=unitProfit(p);return `<tr>
+    <td><span class="code">${esc(p.code)}</span></td><td>${esc(p.name)}</td>
+    <td class="num">${money(p.cost)}</td><td class="num">${money(p.price)}</td>
+    <td class="num ${g>=0?'pos':'neg'}">${money(g)}</td>
+    <td class="num"><b ${p.stock<=2?'class="neg"':''}>${p.stock}</b></td><td class="num">${t||'—'}</td>
+    <td class="num"><button class="btn sec sm" data-a="edit" data-id="${esc(p.code)}">Editar</button> <button class="btn bad sm" data-a="del" data-id="${esc(p.code)}">✕</button></td></tr>`}).join('')+
+  `</tbody></table><p class="muted small" style="margin:10px 0 0">*Precio − costo − envío (${money(S.settings.shipping)}) − ${S.settings.feePct}% del precio. “En camino” = vendidas, esperando confirmación de entrega.</p>`;
+}
+$('#inv-table').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const p=S.products.find(x=>x.code===b.dataset.id);if(!p)return;
+  if(b.dataset.a==='edit'){editingCode=p.code;$('#p-name').value=p.name;$('#p-cost').value=p.cost;$('#p-price').value=p.price;$('#p-stock').value=p.stock;
+    $('#p-cost').dispatchEvent(new Event('input'));$('#pf-title').textContent='Editando '+p.code;$('#p-cancel').hidden=false;$('#p-save').textContent='Guardar cambios';scrollTo({top:0,behavior:'smooth'})}
+  if(b.dataset.a==='del'&&await confirmD('Eliminar '+p.code+' · '+p.name+'. Las ventas ya hechas no se afectan.','Eliminar')){await guard(()=>DB.doc('products/'+p.code).delete())}
+};
+
+/* ---------- VENTAS ---------- */
+$('#new-sale').onclick=async()=>{
+  if(!S.products.length){await alertD('Primero agregá productos al inventario.');tab='inventario';render();return}
+  openSaleForm();
+};
+const statusTag=s=>s==='pendiente'?'<span class="tag pend">En camino</span>':s==='entregada'?'<span class="tag ok">Entregada</span>':'<span class="tag bad">Fallida</span>';
+function renderSales(){
+  const real=S.sales.filter(s=>s.status!=='fallida');
+  const tot=real.reduce((a,s)=>a+s.total,0);
+  const units=real.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty,0),0);
+  $('#sales-stats').innerHTML=`<div class="stat"><span>Ventas</span><b>${real.length}</b></div><div class="stat"><span>Unidades</span><b>${units}</b></div><div class="stat hi"><span>Total vendido</span><b>${money(tot)}</b></div>`;
+  const el=$('#sales-table');
+  if(!S.sales.length){el.innerHTML='<div class="empty">Aún no hay ventas registradas.</div>';return}
+  el.innerHTML=`<table><thead><tr><th>Fecha</th><th>Factura</th><th>Cliente</th><th>Producto(s)</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead><tbody>`+
+  [...S.sales].reverse().map(s=>`<tr><td>${fmtDate(s.date)}</td><td><b>${esc(s.invoice)}</b></td><td>${esc(s.client)}<br><span class="muted small">${esc(s.destination)}</span></td>
+    <td>${s.items.map(i=>`${i.qty}× ${esc(i.name)}`).join('<br>')}</td><td class="num"><b>${money(s.total)}</b></td>
+    <td>${statusTag(s.status)}</td><td class="num"><button class="btn sec sm" data-a="inv" data-id="${esc(s.invoice)}">Factura</button></td></tr>`).join('')+'</tbody></table>';
+}
+$('#sales-table').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.a==='inv')openInvoice(b.dataset.id)};
+
+function openSaleForm(){
+  const opts=S.products.map(p=>`<option value="${esc(p.code)}">${esc(p.code)} · ${esc(p.name)} · ${money(p.price)} (stock ${p.stock})</option>`).join('');
+  const root=$('#modal-root');
+  root.innerHTML=`<div class="overlay"><div class="modal">
+    <h3>Nueva venta</h3>
+    <form id="sform">
+      <div class="grid g2" style="margin-bottom:14px">
+        <div style="grid-column:span 2"><label>Nombre de quien recibe</label><input id="s-name" required></div>
+        <div><label>Número (WhatsApp)</label><input id="s-phone" inputmode="tel" required placeholder="7123 4567"></div>
+        <div><label>Destino</label><input id="s-dest" required placeholder="Ciudad / dirección o punto de encomienda"></div>
+        <div><label>Fecha de venta</label><input type="date" id="s-date" value="${todayISO()}" required></div>
+        <div><label>Fecha de entrega</label><input type="date" id="s-deliv" value="${addDays(todayISO(),2)}" required></div>
+      </div>
+      <label>Productos</label>
+      <div id="items"></div>
+      <button class="btn sec sm" type="button" id="add-item">+ Agregar otro producto</button>
+      <datalist id="codes">${S.products.map(p=>`<option value="${esc(p.code)}">${esc(p.name)}</option>`).join('')}</datalist>
+      <div class="hint" style="margin-top:14px">Escribí el código (ej. AL-001) o elegí de la lista. El precio se toma del inventario.</div>
+      <div class="row"><b class="sp" style="font-size:16px">Total</b><b id="s-total" style="font-family:var(--hand);font-size:34px;font-weight:400">$0.00</b></div>
+      <div class="row end" style="margin-top:12px"><button class="btn sec" type="button" id="s-cancel">Cancelar</button><button class="btn" type="submit" id="s-save">Generar factura</button></div>
+    </form></div></div>`;
+  const itemsEl=$('#items');
+  const addRow=()=>{
+    const r=document.createElement('div');r.className='item-row';
+    r.innerHTML=`<div class="full"><input class="i-code" list="codes" placeholder="Código AL-001" autocomplete="off"><select class="i-sel" style="margin-top:6px"><option value="">— elegir producto —</option>${opts}</select></div>
+      <div><label>Cant.</label><input class="i-qty" type="number" min="1" step="1" value="1"></div>
+      <div><label>Precio</label><input class="i-price" readonly value="—"></div>
+      <div><label>Subtotal</label><input class="i-sub" readonly value="—"></div>
+      <button type="button" class="btn bad sm i-rm" title="Quitar">✕</button>`;
+    itemsEl.appendChild(r);
+  };
+  addRow();
+  const prodOf=r=>S.products.find(p=>p.code===r.querySelector('.i-code').value.trim().toUpperCase());
+  function recalc(){
+    let t=0;
+    itemsEl.querySelectorAll('.item-row').forEach(r=>{
+      const p=prodOf(r),q=parseInt(r.querySelector('.i-qty').value,10)||0;
+      r.querySelector('.i-price').value=p?money(p.price):'—';
+      r.querySelector('.i-sub').value=p?money(p.price*q):'—';
+      if(p)t+=p.price*q;
+    });
+    $('#s-total').textContent=money(t);
+  }
+  itemsEl.addEventListener('input',e=>{
+    const r=e.target.closest('.item-row');
+    if(e.target.classList.contains('i-sel'))r.querySelector('.i-code').value=e.target.value;
+    if(e.target.classList.contains('i-code')){const p=prodOf(r);r.querySelector('.i-sel').value=p?p.code:''}
+    recalc();
+  });
+  itemsEl.addEventListener('click',e=>{if(e.target.classList.contains('i-rm')&&itemsEl.children.length>1){e.target.closest('.item-row').remove();recalc()}});
+  $('#add-item').onclick=addRow;
+  $('#s-cancel').onclick=()=>root.innerHTML='';
+  $('#sform').onsubmit=async e=>{
+    e.preventDefault();
+    const items=[];
+    for(const r of itemsEl.querySelectorAll('.item-row')){
+      const p=prodOf(r),q=parseInt(r.querySelector('.i-qty').value,10);
+      if(!p){await alertD('Hay un producto sin código válido.');return}
+      if(!(q>0)){await alertD('Cantidad inválida.');return}
+      const ex=items.find(i=>i.code===p.code);
+      if(ex)ex.qty+=q;else items.push({code:p.code,name:p.name,qty:q,price:p.price,cost:p.cost});
+    }
+    const base={date:$('#s-date').value,deliveryDate:$('#s-deliv').value,client:$('#s-name').value.trim(),phone:$('#s-phone').value.trim(),destination:$('#s-dest').value.trim()};
+    const btn=$('#s-save');btn.disabled=true;
+    let sale=null,problem=null;
+    await guard(async()=>{
+      await withLock(async()=>{
+        // releer stock fresco para no vender de más si otra persona vendió al mismo tiempo
+        const fresh={};(await DB.collection('products').get()).docs.forEach(d=>fresh[d.id]=d.data());
+        for(const i of items){const p=fresh[i.code];if(!p){problem=`El producto ${i.code} ya no existe.`;return}if(i.qty>p.stock){problem=`Stock insuficiente de ${p.code} (${p.name}): quedan ${p.stock}.`;return}}
+        for(const i of items)await DB.doc('products/'+i.code).update({stock:fresh[i.code].stock-i.qty});
+        const n=await nextSeq('inv');
+        sale={invoice:'F-'+String(n).padStart(4,'0'),...base,items,total:items.reduce((a,i)=>a+i.qty*i.price,0),shipping:S.settings.shipping,feePct:S.settings.feePct,status:'pendiente'};
+        await DB.doc('sales/'+sale.invoice).set(sale);
+      });
+    });
+    btn.disabled=false;
+    if(problem){await alertD(problem);return}
+    if(sale){toast('Venta registrada');openInvoice(sale.invoice,sale)}
+  };
+}
+
+/* ---------- FACTURA + WHATSAPP ---------- */
+function waLink(s){
+  let n=s.phone.replace(/\D/g,'');
+  if(n.length===8)n='503'+n;
+  const prods=s.items.map(i=>(i.qty>1?i.qty+' ':'')+i.name).join(', ').replace(/, ([^,]*)$/,' y $1');
+  const msg=`¡Gracias ${s.client} por tu pedido de ${prods}! 🧴✨\nTe confirmamos que la entrega está programada para el día ${fmtLong(s.deliveryDate)}.\nTotal a pagar contraentrega: ${money(s.total)}.\n— Aroma Lab, el laboratorio del aroma`;
+  return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
+}
+function openInvoice(invoice,fallback){
+  const s=S.sales.find(x=>x.invoice===invoice)||fallback;if(!s)return;
+  $('#modal-root').innerHTML=`<div class="overlay"><div class="modal">
+    <div class="invoice">
+      <div class="head"><img src="img/logo.png" alt=""><div><div style="font-family:var(--hand);font-size:30px;line-height:1">Aroma Lab</div><div class="muted small">El laboratorio del aroma</div></div>
+        <div class="sp"></div><div style="text-align:right"><b style="font-size:20px">${esc(s.invoice)}</b><br><span class="muted small">${fmtDate(s.date)}</span></div></div>
+      <div class="meta">
+        <div><b>Cliente</b>${esc(s.client)}</div><div><b>Número</b>${esc(s.phone)}</div>
+        <div><b>Destino</b>${esc(s.destination)}</div><div><b>Entrega programada</b>${fmtLong(s.deliveryDate)}</div>
+      </div>
+      <table><thead><tr><th>Cód.</th><th>Producto</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Subtotal</th></tr></thead><tbody>
+      ${s.items.map(i=>`<tr><td>${esc(i.code)}</td><td>${esc(i.name)}</td><td class="num">${i.qty}</td><td class="num">${money(i.price)}</td><td class="num">${money(i.qty*i.price)}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="tot">Total ${money(s.total)}</div>
+      <p class="muted small" style="margin:6px 0 0;text-align:right">Envío incluido · Pago contraentrega</p>
+    </div>
+    <div class="row end" style="margin-top:14px">
+      <button class="btn sec" id="inv-close">Cerrar</button>
+      <a class="btn wa" href="${esc(waLink(s))}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--ink)">💬 Escribir por WhatsApp</a>
+    </div></div></div>`;
+  $('#inv-close').onclick=()=>$('#modal-root').innerHTML='';
+}
+
+/* ---------- ENTREGAS ---------- */
+function renderDeliv(){
+  const list=S.sales.filter(s=>s.status===delivFilter).sort((a,b)=>a.deliveryDate.localeCompare(b.deliveryDate));
+  const el=$('#deliv-list');
+  if(!list.length){el.innerHTML=`<div class="card empty">${delivFilter==='pendiente'?'No hay entregas pendientes 🎉':'Nada por aquí todavía.'}</div>`;return}
+  const today=todayISO();
+  el.innerHTML=list.map(s=>{
+    const late=s.status==='pendiente'&&s.deliveryDate<today;
+    return `<div class="deliv ${late?'late':''}">
+      <div class="top"><b style="font-size:17px">${esc(s.client)}</b>${statusTag(s.status)}<span class="muted small">${esc(s.invoice)}</span><div class="sp"></div>
+        <span class="${late?'neg':''}"><b>Entrega: ${fmtLong(s.deliveryDate)}</b>${late?' · atrasada':''}</span></div>
+      <div>📍 ${esc(s.destination)} &nbsp;·&nbsp; 📞 ${esc(s.phone)}</div>
+      <div class="muted" style="margin:4px 0 10px">${s.items.map(i=>`${i.qty}× ${esc(i.name)}`).join(' · ')} — <b style="color:var(--ink)">${money(s.total)}</b></div>
+      <div class="row">
+        ${s.status==='pendiente'?`<button class="btn ok sm" data-a="done" data-id="${esc(s.invoice)}">✓ Confirmar entregada</button><button class="btn bad sm" data-a="fail" data-id="${esc(s.invoice)}">Entrega fallida</button>`:''}
+        <a class="btn wa sm" href="${esc(waLink(s))}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--ink)">💬 WhatsApp</a>
+        <button class="btn sec sm" data-a="inv" data-id="${esc(s.invoice)}">Factura</button>
+      </div></div>`}).join('');
+}
+$('#deliv-list').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const s=S.sales.find(x=>x.invoice===b.dataset.id);if(!s)return;
+  if(b.dataset.a==='inv')openInvoice(s.invoice);
+  if(b.dataset.a==='done'){b.disabled=true;if(await guard(()=>DB.doc('sales/'+s.invoice).update({status:'entregada'}).then(()=>true)))toast('Entrega confirmada ✓');else b.disabled=false}
+  if(b.dataset.a==='fail'){
+    const v=await dlg({title:'Entrega fallida',msg:'Los productos vuelven al inventario. ¿Cuánto costó esta entrega fallida ($)? Se registra como gasto.',input:true,def:s.shipping,ok:'Marcar como fallida'});
+    if(v===null)return;
+    b.disabled=true;
+    const ok=await guard(()=>withLock(async()=>{
+      const cur=(await DB.doc('sales/'+s.invoice).get()).data();
+      if(!cur||cur.status!=='pendiente')throw new Error('Este pedido ya fue actualizado por otra persona.');
+      await DB.doc('sales/'+s.invoice).update({status:'fallida'});
+      for(const i of s.items){const ref=DB.doc('products/'+i.code);const p=await ref.get();if(p.exists)await ref.update({stock:p.data().stock+i.qty})}
+      const amt=parseFloat(v);
+      if(amt>0){const r=DB.collection('expenses').doc();await r.set({id:r.id,date:todayISO(),cat:'Entrega fallida',desc:`Factura ${s.invoice} · ${s.client}`,amount:amt})}
+      return true;
+    }));
+    if(ok)toast('Marcada como fallida');else b.disabled=false;
+  }
+};
+
+/* ---------- GANANCIAS ---------- */
+$('#period').onchange=e=>{period=e.target.value;renderProfit()};
+$('#period-all').onclick=()=>{period='';$('#period').value='';renderProfit()};
+const saveSetting=(k,v)=>guard(()=>DB.doc('meta/settings').set({...S.settings,[k]:v}));
+$('#set-ship').onchange=e=>saveSetting('shipping',Math.max(0,parseFloat(e.target.value)||0));
+$('#set-fee').onchange=e=>saveSetting('feePct',Math.max(0,parseFloat(e.target.value)||0));
+$('#e-date').value=todayISO();
+$('#eform').onsubmit=async e=>{
+  e.preventDefault();
+  const r=DB.collection('expenses').doc();
+  const ok=await guard(()=>r.set({id:r.id,date:$('#e-date').value,cat:$('#e-cat').value,desc:$('#e-desc').value.trim(),amount:parseFloat($('#e-amt').value)}).then(()=>true));
+  if(ok){$('#e-desc').value='';$('#e-amt').value='';toast('Gasto agregado')}
+};
+const inPeriod=d=>!period||d.startsWith(period);
+function renderProfit(){
+  if(document.activeElement!==$('#set-ship'))$('#set-ship').value=S.settings.shipping;
+  if(document.activeElement!==$('#set-fee'))$('#set-fee').value=S.settings.feePct;
+  const sales=S.sales.filter(s=>s.status!=='fallida'&&inPeriod(s.date));
+  const done=sales.filter(s=>s.status==='entregada'),pend=sales.filter(s=>s.status==='pendiente');
+  const sum=(arr,k)=>arr.reduce((a,s)=>a+calc(s)[k],0);
+  const exp=S.expenses.filter(e=>inPeriod(e.date)),expT=exp.reduce((a,e)=>a+e.amount,0);
+  const gross=sum(done,'profit'),net=gross-expT;
+  $('#profit-stats').innerHTML=`
+    <div class="stat"><span>Ingresos (entregados)</span><b>${money(sum(done,'revenue'))}</b></div>
+    <div class="stat"><span>Costo productos</span><b>${money(sum(done,'cost'))}</b></div>
+    <div class="stat"><span>Envíos</span><b>${money(sum(done,'shipping'))}</b></div>
+    <div class="stat"><span>Comisión ${S.settings.feePct}%</span><b>${money(sum(done,'fee'))}</b></div>
+    <div class="stat"><span>Ganancia por ventas</span><b>${money(gross)}</b></div>
+    <div class="stat"><span>Gastos adicionales</span><b>${money(expT)}</b></div>
+    <div class="stat hi"><span>Ganancia neta real</span><b>${money(net)}</b></div>
+    <div class="stat"><span>Por confirmar (pendientes)</span><b>${money(sum(pend,'profit'))}</b></div>`;
+  $('#profit-table').innerHTML=sales.length?`<table><thead><tr><th>Fecha</th><th>Factura</th><th>Cliente</th><th class="num">Ingreso</th><th class="num">Costo</th><th class="num">Envío</th><th class="num">${S.settings.feePct}%</th><th class="num">Ganancia</th><th>Estado</th></tr></thead><tbody>`+
+    [...sales].reverse().map(s=>{const c=calc(s);return `<tr><td>${fmtDate(s.date)}</td><td>${esc(s.invoice)}</td><td>${esc(s.client)}</td><td class="num">${money(c.revenue)}</td><td class="num">${money(c.cost)}</td><td class="num">${money(c.shipping)}</td><td class="num">${money(c.fee)}</td><td class="num ${c.profit>=0?'pos':'neg'}">${money(c.profit)}</td><td>${statusTag(s.status)}</td></tr>`}).join('')+'</tbody></table>':'<div class="empty">Sin ventas en este periodo.</div>';
+  const map={};
+  sales.forEach(s=>{const c=calc(s);s.items.forEach(i=>{
+    const m=map[i.code]||(map[i.code]={code:i.code,name:i.name,qty:0,rev:0,profit:0});
+    m.qty+=i.qty;m.rev+=i.qty*i.price;
+    const share=(i.qty*i.price)/s.total;
+    m.profit+=i.qty*i.price-i.qty*i.cost-c.shipping*share-c.fee*share;
+  })});
+  const rows=Object.values(map).sort((a,b)=>b.profit-a.profit);
+  $('#prod-profit').innerHTML=rows.length?`<table><thead><tr><th>Código</th><th>Producto</th><th class="num">Vendidas</th><th class="num">Ingresos</th><th class="num">Ganancia</th><th class="num">Por unidad</th></tr></thead><tbody>`+
+    rows.map(m=>`<tr><td><span class="code">${esc(m.code)}</span></td><td>${esc(m.name)}</td><td class="num">${m.qty}</td><td class="num">${money(m.rev)}</td><td class="num ${m.profit>=0?'pos':'neg'}">${money(m.profit)}</td><td class="num">${money(m.profit/m.qty)}</td></tr>`).join('')+'</tbody></table>':'<div class="empty">Sin datos todavía.</div>';
+  $('#exp-table').innerHTML=exp.length?`<table><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th class="num">Monto</th><th></th></tr></thead><tbody>`+
+    [...exp].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<tr><td>${fmtDate(x.date)}</td><td><span class="tag pend">${esc(x.cat)}</span></td><td>${esc(x.desc)}</td><td class="num neg">−${money(x.amount)}</td><td class="num"><button class="btn bad sm" data-id="${esc(x.id)}">✕</button></td></tr>`).join('')+'</tbody></table>':'<div class="empty">Sin gastos registrados.</div>';
+}
+$('#exp-table').onclick=async e=>{const b=e.target.closest('button');if(b&&await confirmD('¿Eliminar este gasto?','Eliminar'))guard(()=>DB.doc('expenses/'+b.dataset.id).delete())};
+
+render();
+})();
+</script>
+</body>
+</html>
