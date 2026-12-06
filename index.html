@@ -366,11 +366,13 @@ async function postAction(action,id,extra){
   if(!SB){await alertD('Esto solo funciona con Supabase configurado.');return}
   const btns=document.querySelectorAll('#t-posts button');btns.forEach(b=>b.disabled=true);
   try{
-    const {data:ss}=await SB.auth.getSession();const tk=ss&&ss.session&&ss.session.access_token;
-    if(!tk)throw new Error('La sesión venció. Tocá Salir y volvé a entrar.');
-    const {data,error}=await SB.functions.invoke('autopost',{body:{action,id,...extra},headers:{Authorization:'Bearer '+tk,apikey:cfg.anonKey}});
-    if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}
-    toast((data&&data.message)||'Listo');
+    const cid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    await DB.doc('cmd/'+cid).set({id:cid,action,postId:id||null,paused:extra&&extra.paused,status:'nuevo',createdAt:new Date().toISOString()});
+    let d=null;
+    for(let i=0;i<70;i++){await sleep(1000);d=(await DB.doc('cmd/'+cid).get()).data();if(d&&d.status!=='nuevo'&&d.status!=='procesando')break;d=null}
+    if(!d)throw new Error('La función no respondió. Revisá que esté desplegada y que corriste comandos.sql.');
+    if(d.status==='error')throw new Error(d.message);
+    toast(d.message||'Listo');
   }catch(e){await alertD(e.message||'No se pudo completar. Revisá que la función autopost esté desplegada.')}
   btns.forEach(b=>b.disabled=false);
 }
