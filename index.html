@@ -115,6 +115,8 @@ input[type=file]{padding:8px;font-size:13px}
       <h3 id="pf-title">Agregar producto</h3>
       <form id="pform" class="grid g2">
         <div style="grid-column:span 2"><label>Nombre del producto</label><input id="p-name" required placeholder="Ej: Club de Nuit Intense 100ml"></div>
+        <div><label>Tamaño</label><select id="p-size"><option value="100ml">100 ml</option><option value="50ml">50 ml</option></select></div>
+        <div><label>Envase</label><select id="p-pack"><option value="Original">Envase original</option><option value="Genérico">Envase genérico</option></select></div>
         <div><label>Costo ($)</label><input id="p-cost" type="number" step="0.01" min="0" required placeholder="5.00"></div>
         <div><label>Precio de venta ($)</label><input id="p-price" type="number" step="0.01" min="0" required placeholder="20.00"></div>
         <div><label>Cantidad en stock</label><input id="p-stock" type="number" step="1" min="0" required placeholder="10"></div>
@@ -376,7 +378,7 @@ $('#p-img-rm').onclick=()=>{photo='';$('#p-file').value='';showPhoto()};
 }));
 $('#pform').onsubmit=async e=>{
   e.preventDefault();
-  const d={name:$('#p-name').value.trim(),cost:parseFloat($('#p-cost').value),price:parseFloat($('#p-price').value),stock:parseInt($('#p-stock').value,10),photo};
+  const d={name:$('#p-name').value.trim(),cost:parseFloat($('#p-cost').value),price:parseFloat($('#p-price').value),stock:parseInt($('#p-stock').value,10),size:$('#p-size').value,pack:$('#p-pack').value,photo};
   if(!d.name)return;
   const btn=$('#p-save');btn.disabled=true;
   const ok=await guard(async()=>{
@@ -387,7 +389,7 @@ $('#pform').onsubmit=async e=>{
   btn.disabled=false;
   if(ok){toast(editingCode?'Producto actualizado':'Producto agregado');resetPForm()}
 };
-function resetPForm(){editingCode=null;photo='';showPhoto();$('#pform').reset();$('#p-preview').value='—';$('#pf-title').textContent='Agregar producto';$('#p-cancel').hidden=true;$('#p-save').textContent='Guardar producto'}
+function resetPForm(){editingCode=null;photo='';showPhoto();$('#pform').reset();$('#p-preview').value='—';$('#p-size').value='100ml';$('#p-pack').value='Original';$('#pf-title').textContent='Agregar producto';$('#p-cancel').hidden=true;$('#p-save').textContent='Guardar producto'}
 $('#p-cancel').onclick=resetPForm;
 function renderInv(){
   const el=$('#inv-table');
@@ -395,7 +397,7 @@ function renderInv(){
   el.innerHTML=`<table><thead><tr><th></th><th>Código</th><th>Producto</th><th class="num">Costo</th><th class="num">Precio</th><th class="num">Ganancia c/u*</th><th class="num">Disponible</th><th class="num">En camino</th><th></th></tr></thead><tbody>`+
   S.products.map(p=>{const t=onTransit(p.code),g=unitProfit(p);const im=safeImg(p.photo);return `<tr>
     <td>${im?`<img class="thumb" src="${im}" alt="">`:'<div class="thumb-ph">🧴</div>'}</td>
-    <td><span class="code">${esc(p.code)}</span></td><td>${esc(p.name)}</td>
+    <td><span class="code">${esc(p.code)}</span></td><td>${esc(p.name)}<br>${p.size?`<span class="tag pend">${esc(p.size)}</span> `:''}${p.pack?`<span class="tag">${esc(p.pack)}</span>`:''}</td>
     <td class="num">${money(p.cost)}</td><td class="num">${money(p.price)}</td>
     <td class="num ${g>=0?'pos':'neg'}">${money(g)}</td>
     <td class="num"><b ${p.stock<=2?'class="neg"':''}>${p.stock}</b></td><td class="num">${t||'—'}</td>
@@ -404,7 +406,7 @@ function renderInv(){
 }
 $('#inv-table').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;const p=S.products.find(x=>x.code===b.dataset.id);if(!p)return;
-  if(b.dataset.a==='edit'){editingCode=p.code;$('#p-name').value=p.name;$('#p-cost').value=p.cost;$('#p-price').value=p.price;$('#p-stock').value=p.stock;photo=safeImg(p.photo);$('#p-file').value='';showPhoto();
+  if(b.dataset.a==='edit'){editingCode=p.code;$('#p-name').value=p.name;$('#p-cost').value=p.cost;$('#p-price').value=p.price;$('#p-stock').value=p.stock;$('#p-size').value=p.size||'100ml';$('#p-pack').value=p.pack||'Original';photo=safeImg(p.photo);$('#p-file').value='';showPhoto();
     $('#p-cost').dispatchEvent(new Event('input'));$('#pf-title').textContent='Editando '+p.code;$('#p-cancel').hidden=false;$('#p-save').textContent='Guardar cambios';scrollTo({top:0,behavior:'smooth'})}
   if(b.dataset.a==='del'&&await confirmD('Eliminar '+p.code+' · '+p.name+'. Las ventas ya hechas no se afectan.','Eliminar')){await guard(()=>DB.doc('products/'+p.code).delete())}
 };
@@ -430,10 +432,10 @@ function renderSales(){
 $('#sales-table').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.a==='inv')openInvoice(b.dataset.id)};
 
 function openSaleForm(){
-  const opts=S.products.map(p=>`<option value="${esc(p.code)}">${esc(p.code)} · ${esc(p.name)} · ${money(p.price)} (stock ${p.stock})</option>`).join('');
+  const opts=S.products.map(p=>`<option value="${esc(p.code)}">${esc(p.code)} · ${esc(p.name)}${p.size?' '+esc(p.size):''}${p.pack?' ('+esc(p.pack)+')':''} · ${money(p.price)} (stock ${p.stock})</option>`).join('');
   const root=$('#modal-root');
   root.innerHTML=`<div class="overlay"><div class="modal">
-    <h3>Nueva venta</h3>
+    <div class="row" style="margin-bottom:6px"><h3 class="sp" style="margin:0">Nueva venta</h3><button type="button" class="btn sec sm" id="s-x" title="Cerrar" aria-label="Cerrar">✕ Cerrar</button></div>
     <form id="sform">
       <div class="grid g2" style="margin-bottom:14px">
         <div style="grid-column:span 2"><label>Nombre de quien recibe</label><input id="s-name" required></div>
@@ -481,7 +483,7 @@ function openSaleForm(){
   });
   itemsEl.addEventListener('click',e=>{if(e.target.classList.contains('i-rm')&&itemsEl.children.length>1){e.target.closest('.item-row').remove();recalc()}});
   $('#add-item').onclick=addRow;
-  $('#s-cancel').onclick=()=>root.innerHTML='';
+  $('#s-cancel').onclick=$('#s-x').onclick=()=>root.innerHTML='';
   $('#sform').onsubmit=async e=>{
     e.preventDefault();
     const items=[];
