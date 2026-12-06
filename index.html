@@ -89,7 +89,7 @@ input[type=file]{padding:8px;font-size:13px}
 .invoice .tot{text-align:right;font-family:var(--hand);font-size:30px;margin-top:10px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 20px;border-radius:99px;z-index:99;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:90vw;text-align:center}
 .hint{background:var(--amber-l);border:2px dashed var(--amber-d);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
-.sec{display:none}.sec.on{display:block}
+section.sec{display:none}section.sec.on{display:block}
 @media(max-width:640px){
   .item-row{grid-template-columns:1fr 1fr}
   .item-row .full{grid-column:1/-1}
@@ -332,7 +332,7 @@ document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset
 document.querySelectorAll('#deliv-chips .chip').forEach(c=>c.onclick=()=>{delivFilter=c.dataset.f;render()});
 function render(){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==='t-'+tab));
+  document.querySelectorAll('section.sec').forEach(s=>s.classList.toggle('on',s.id==='t-'+tab));
   document.querySelectorAll('#deliv-chips .chip').forEach(c=>c.classList.toggle('on',c.dataset.f===delivFilter));
   const pend=S.sales.filter(s=>s.status==='pendiente').length;
   $('#badge').hidden=!pend;$('#badge').textContent=pend;
