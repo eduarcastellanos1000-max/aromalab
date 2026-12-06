@@ -74,6 +74,8 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .item-row{display:grid;grid-template-columns:2.4fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
 .empty{text-align:center;padding:28px 10px;color:var(--muted)}
 .thumb{width:48px;height:48px;object-fit:cover;border-radius:10px;border:2px solid var(--ink);background:#fff;display:block}
+.zoomable{cursor:zoom-in}
+.zoom-img{max-width:100%;max-height:70vh;display:block;margin:0 auto 12px;border-radius:10px;border:2px solid var(--ink);background:#fff}
 .thumb.big{width:84px;height:84px}
 .thumb-ph{width:48px;height:48px;border-radius:10px;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:20px;background:var(--paper2)}
 input[type=file]{padding:8px;font-size:13px}
@@ -95,6 +97,13 @@ section.sec{display:none}section.sec.on{display:block}
   .item-row .full{grid-column:1/-1}
   h2{font-size:28px}
 }
+.post{border:2px solid var(--ink);border-radius:14px;background:#fffdf7;padding:14px;margin-bottom:16px;box-shadow:4px 4px 0 var(--ink);display:grid;grid-template-columns:200px 1fr;gap:14px}
+.post.paused{opacity:.55}
+.post img.pic{width:200px;height:200px;object-fit:cover;border-radius:12px;border:2px solid var(--ink);background:var(--paper2)}
+.post .txt{white-space:pre-wrap;background:#fff;border:2px dashed var(--line);border-radius:10px;padding:10px;margin:8px 0;font-size:14px}
+.post .acts{display:flex;gap:8px;flex-wrap:wrap}
+.pausebar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+@media(max-width:560px){.post{grid-template-columns:1fr}.post img.pic{width:100%;height:auto;aspect-ratio:1}}
 </style>
 </head>
 <body>
@@ -105,6 +114,7 @@ section.sec{display:none}section.sec.on{display:block}
   <button data-tab="ventas">🧾 Ventas</button>
   <button data-tab="entregas">🚚 Entregas <span class="badge" id="badge" hidden></span></button>
   <button data-tab="ganancias">💰 Ganancias</button>
+  <button data-tab="posts">📣 Publicaciones <span class="badge" id="badge-posts" hidden></span></button>
 </nav>
 <div id="status">Conectando…</div>
 
@@ -146,6 +156,13 @@ section.sec{display:none}section.sec.on{display:block}
       <button class="chip" data-f="fallida">Fallidas</button>
     </div>
     <div id="deliv-list"></div>
+  </section>
+
+  <section id="t-posts" class="sec">
+    <div class="row"><h2 class="sp">Publicaciones automáticas</h2></div>
+    <div id="posts-pause" class="card"></div>
+    <div id="posts-today"></div>
+    <div class="card"><h3>Historial</h3><div class="tw" id="posts-hist"></div></div>
   </section>
 
   <section id="t-ganancias" class="sec">
@@ -279,14 +296,14 @@ function ensureLogin(sb){
     };
   });
 }
-let DB=null;
+let DB=null,SB=null;
 const cfg=window.AROMALAB_CONFIG||{};
 const hasCfg=cfg.url&&cfg.anonKey&&!/TU-|PEGA/i.test(cfg.url+cfg.anonKey);
 if(hasCfg){
   if(!window.supabase){setStatus('No se pudo cargar Supabase. Revisá tu internet.',true);return}
   const sb=window.supabase.createClient(cfg.url,cfg.anonKey);
   await ensureLogin(sb);
-  DB=makeSupabaseDB(sb);
+  DB=makeSupabaseDB(sb);SB=sb;
   const out=document.createElement('button');out.textContent='Salir';
   out.onclick=async()=>{await sb.auth.signOut();location.reload()};
   $('#nav').appendChild(out);
@@ -309,7 +326,7 @@ async function guard(fn){
 }
 
 /* ---------- estado ---------- */
-const S={products:[],sales:[],expenses:[],settings:{shipping:4,feePct:1}};
+const S={products:[],sales:[],expenses:[],posts:[],auto:{},settings:{shipping:4,feePct:1}};
 let loaded={p:false};
 let tab='inventario',delivFilter='pendiente',period='';
 const unitProfit=p=>p.price-p.cost-S.settings.shipping-p.price*S.settings.feePct/100;
@@ -325,6 +342,8 @@ DB.collection('products').onSnapshot(sn=>{S.products=sn.docs.map(d=>d.data()).so
   if(!sn.metadata.fromCache){loaded.p=true;clearTimeout(t10);setStatus(DB.local?'Modo prueba (datos solo en este navegador; falta configurar Supabase)':'● Sincronizado con todo el equipo')}render()},onErr);
 DB.collection('sales').onSnapshot(sn=>{S.sales=sn.docs.map(d=>d.data()).sort((a,b)=>a.invoice.localeCompare(b.invoice));render()},onErr);
 DB.collection('expenses').onSnapshot(sn=>{S.expenses=sn.docs.map(d=>d.data());render()},onErr);
+DB.collection('posts').onSnapshot(sn=>{S.posts=sn.docs.map(d=>d.data());render()},()=>{});
+DB.doc('autopost/config').onSnapshot(sn=>{S.auto=sn.exists?sn.data():{};render()},()=>{});
 DB.doc('meta/settings').onSnapshot(sn=>{if(sn.exists){S.settings=Object.assign({shipping:4,feePct:1},sn.data())}render()},onErr);
 
 /* ---------- navegación ---------- */
@@ -336,8 +355,69 @@ function render(){
   document.querySelectorAll('#deliv-chips .chip').forEach(c=>c.classList.toggle('on',c.dataset.f===delivFilter));
   const pend=S.sales.filter(s=>s.status==='pendiente').length;
   $('#badge').hidden=!pend;$('#badge').textContent=pend;
-  renderInv();renderSales();renderDeliv();renderProfit();
+  renderInv();renderSales();renderDeliv();renderProfit();renderPosts();
 }
+
+/* ---------- PUBLICACIONES AUTOMÁTICAS ---------- */
+const svToday=()=>{const d=new Date(Date.now()-6*3600e3);return d.toISOString().slice(0,10)};
+const POST_ST={pendiente:['pend','Esperando aprobación'],aprobada:['ok','Aprobada · sale a su hora'],publicando:['pend','Publicando…'],publicada:['ok','Publicada'],error:['bad','Error'],omitida:['bad','Omitida']};
+const SLOT_NAME={am:'8:00 am',pm:'6:00 pm',manual:'Manual'};
+async function postAction(action,id,extra){
+  if(!SB){await alertD('Esto solo funciona con Supabase configurado.');return}
+  const btns=document.querySelectorAll('#t-posts button');btns.forEach(b=>b.disabled=true);
+  try{
+    const {data,error}=await SB.functions.invoke('autopost',{body:{action,id,...extra}});
+    if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}
+    toast((data&&data.message)||'Listo');
+  }catch(e){await alertD(e.message||'No se pudo completar. Revisá que la función autopost esté desplegada.')}
+  btns.forEach(b=>b.disabled=false);
+}
+function renderPosts(){
+  const today=svToday(),paused=S.auto.pausedDate===today;
+  const open=S.posts.filter(p=>['pendiente','aprobada','error'].includes(p.status)&&p.date===today).length;
+  $('#badge-posts').hidden=!open;$('#badge-posts').textContent=open;
+  if(tab!=='posts')return;
+  $('#posts-pause').innerHTML=`<div class="pausebar">
+    <div style="flex:1;min-width:200px"><b>${paused?'⏸ Publicaciones de HOY pausadas':'▶️ Publicaciones activas'}</b><br><span class="muted small">Horario: propuesta 7:30 am / 5:30 pm · sale 8:00 am / 6:00 pm · si nadie aprueba, se sube sola a las 8:15 / 6:15. Mañana se reanuda sola.</span></div>
+    <button class="btn ${paused?'ok':'bad'}" data-a="pause">${paused?'Reanudar hoy':'Pausar las publicaciones de hoy'}</button>
+    <button class="btn" data-a="now">🚀 Publicar ya (artículo al azar)</button></div>`;
+  const todays=S.posts.filter(p=>p.date===today&&p.status!=='omitida').sort((a,b)=>a.id.localeCompare(b.id));
+  $('#posts-today').innerHTML=todays.length?todays.map(p=>{
+    const st=POST_ST[p.status]||['pend',p.status],open=['pendiente','aprobada','error'].includes(p.status);
+    return `<div class="post ${paused&&open?'paused':''}"><img class="pic" src="${esc(p.photoUrl)}" alt="">
+      <div><div class="row"><b class="sp">${esc(SLOT_NAME[p.slot]||p.slot)} · <span class="code">${esc(p.code)}</span> ${esc(p.name)}</b><span class="tag ${st[0]}">${st[1]}</span></div>
+      ${p.lowQuality?'<div class="neg small">📷 Foto de baja calidad: subí una buena desde Inventario → Editar.</div>':''}
+      ${p.repeated?'<div class="neg small">⚠️ Se repite un artículo (no hay suficientes distintos con foto y stock).</div>':''}
+      <div class="txt">${esc(p.text)}</div>
+      ${p.status==='error'?`<div class="neg small" style="margin-bottom:6px">${esc(p.error)}</div>`:''}
+      ${p.status==='publicada'?`<div class="muted small">Publicada ${p.publishedAuto?'automáticamente':'con aprobación'} · Facebook ${p.fb?'✓':'—'} · Instagram ${p.ig?'✓':'—'}</div>`:''}
+      ${p.warn?`<div class="neg small">⚠️ ${esc(p.warn)}</div>`:''}
+      <div class="acts" data-id="${esc(p.id)}" style="margin-bottom:8px"><span class="small muted" style="align-self:center">🎵 TikTok (manual):</span><button class="btn sec sm" data-a="copy">📋 Copiar texto</button><button class="btn sec sm" data-a="dl">⬇️ Descargar foto</button></div>
+      ${open?`<div class="acts" data-id="${esc(p.id)}">
+        ${p.status==='pendiente'?'<button class="btn ok sm" data-a="approve">✅ Aprobar</button>':''}
+        <button class="btn sm" data-a="publish_now">🚀 Publicar ya</button>
+        <button class="btn sec sm" data-a="change_item">🔄 Cambiar artículo</button>
+        <button class="btn sec sm" data-a="change_text">✏️ Cambiar descripción</button></div>`:''}
+      </div></div>`}).join(''):`<div class="card empty">Hoy todavía no hay propuestas. Aparecen a las 7:30 am y 5:30 pm${SB?'':' (requiere Supabase)'}.</div>`;
+  const hist=S.posts.filter(p=>p.date!==today||p.status==='omitida').sort((a,b)=>b.id.localeCompare(a.id)).slice(0,30);
+  $('#posts-hist').innerHTML=hist.length?'<table><thead><tr><th>Fecha</th><th>Hora</th><th>Artículo</th><th>Estado</th></tr></thead><tbody>'+hist.map(p=>`<tr><td>${fmtDate(p.date)}</td><td>${esc(SLOT_NAME[p.slot]||p.slot)}</td><td><span class="code">${esc(p.code)}</span> ${esc(p.name)}</td><td><span class="tag ${(POST_ST[p.status]||['pend'])[0]}">${(POST_ST[p.status]||[0,p.status])[1]}</span></td></tr>`).join('')+'</tbody></table>':'<div class="empty">Sin historial todavía.</div>';
+}
+$('#t-posts').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+  const id=b.closest('[data-id]')&&b.closest('[data-id]').dataset.id;
+  if(a==='copy'||a==='dl'){
+    const p=S.posts.find(x=>x.id===id);if(!p)return;
+    if(a==='copy'){try{await navigator.clipboard.writeText(p.text);toast('Texto copiado')}catch(_){const t=document.createElement('textarea');t.value=p.text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();toast('Texto copiado')}return}
+    try{const bl=await (await fetch(p.photoUrl)).blob();const u=URL.createObjectURL(bl);const l=document.createElement('a');l.href=u;l.download=(p.code||'foto')+'-'+p.date+'.jpg';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+    catch(_){window.open(p.photoUrl,'_blank')}
+    return}
+  if(a==='pause'){const paused=S.auto.pausedDate===svToday();
+    if(!paused&&!await confirmD('No se publicará nada más hoy (incluye lo que esté pendiente). Mañana se reanuda sola.','Pausar hoy'))return;
+    return postAction('pause_today',null,{paused:!paused})}
+  if(a==='now'){if(!await confirmD('Se elige un artículo al azar y se publica AHORA mismo, sin pedir aprobación.','Publicar ya'))return;return postAction('publish_now',null)}
+  if(a==='publish_now'&&!await confirmD('Se publica AHORA mismo tal como está.','Publicar ya'))return;
+  if(a)postAction(a,id);
+};
 
 /* ---------- contadores correlativos (bajo candado) ---------- */
 async function nextSeq(kind){
@@ -352,12 +432,28 @@ async function nextSeq(kind){
   return n;
 }
 
+/* ---------- ver foto en grande / descargar ---------- */
+document.addEventListener('click',e=>{
+  const im=e.target.closest('img.zoomable');if(!im)return;
+  const src=safeImg(im.getAttribute('src'));if(!src)return;
+  const name=im.dataset.name||im.closest('.item-row')?.querySelector('.i-code')?.value||'producto';
+  const file=(name.replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]+/g,'').trim().replace(/\s+/g,'-')||'producto')+'.jpg';
+  const r=$('#dlg-root');
+  r.innerHTML=`<div class="overlay top" id="zoom-bg"><div class="modal">
+    <img class="zoom-img" src="${src}" alt="">
+    <div class="muted small" style="text-align:center;margin-bottom:10px">${esc(name)}</div>
+    <div class="row end"><button class="btn sec" id="zoom-close">Cerrar</button><a class="btn" id="zoom-dl" href="${src}" download="${esc(file)}" style="text-decoration:none">⬇ Descargar foto</a></div></div></div>`;
+  $('#zoom-close').onclick=()=>r.innerHTML='';
+  $('#zoom-bg').onclick=ev=>{if(ev.target.id==='zoom-bg')r.innerHTML=''};
+});
+
 /* ---------- INVENTARIO ---------- */
 let editingCode=null;
+let photoHD='';  // versión grande (1080px) para publicar en redes
 let photo='';  // foto del formulario (data URL JPEG comprimido, o '')
 const safeImg=s=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s||'')?s:'';
 function showPhoto(){const i=$('#p-img');const s=safeImg(photo);i.hidden=!s;if(s)i.src=s;$('#p-img-rm').hidden=!s}
-function compressImage(file,max=320,q=0.72){
+function compressImage(file,max=800,q=0.8){
   return new Promise((res,rej)=>{
     const url=URL.createObjectURL(file),img=new Image();
     img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height));
@@ -369,9 +465,9 @@ function compressImage(file,max=320,q=0.72){
 }
 $('#p-file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{photo=await compressImage(f);showPhoto()}catch(err){toast(err.message)}
+  try{photo=await compressImage(f);photoHD=await compressImage(f,1080,0.85);showPhoto()}catch(err){toast(err.message)}
 };
-$('#p-img-rm').onclick=()=>{photo='';$('#p-file').value='';showPhoto()};
+$('#p-img-rm').onclick=()=>{photo='';photoHD='';$('#p-file').value='';showPhoto()};
 ['p-cost','p-price'].forEach(id=>$('#'+id).addEventListener('input',()=>{
   const c=parseFloat($('#p-cost').value),p=parseFloat($('#p-price').value);
   $('#p-preview').value=isNaN(c)||isNaN(p)?'—':money(p-c-S.settings.shipping-p*S.settings.feePct/100);
@@ -382,6 +478,13 @@ $('#pform').onsubmit=async e=>{
   if(!d.name)return;
   const btn=$('#p-save');btn.disabled=true;
   const ok=await guard(async()=>{
+    if(photoHD&&SB){ // sube la foto en buena calidad (la usa el publicador automático)
+      const blob=await (await fetch(photoHD)).blob();
+      const path=(editingCode||'nuevo')+'-'+Date.now().toString(36)+'.jpg';
+      const up=await SB.storage.from('aromalab-fotos').upload(path,blob,{contentType:'image/jpeg'});
+      if(up.error)throw new Error('No se pudo subir la foto HD: '+up.error.message+' (¿corriste publicaciones.sql?)');
+      d.photoHD=SB.storage.from('aromalab-fotos').getPublicUrl(path).data.publicUrl;
+    }else if(!photo){d.photoHD=''}
     if(editingCode){await DB.doc('products/'+editingCode).update(d)}
     else await withLock(async()=>{const n=await nextSeq('prod');const code='AL-'+String(n).padStart(3,'0');await DB.doc('products/'+code).set({code,...d})});
     return true;
@@ -389,14 +492,14 @@ $('#pform').onsubmit=async e=>{
   btn.disabled=false;
   if(ok){toast(editingCode?'Producto actualizado':'Producto agregado');resetPForm()}
 };
-function resetPForm(){editingCode=null;photo='';showPhoto();$('#pform').reset();$('#p-preview').value='—';$('#p-size').value='100ml';$('#p-pack').value='Original';$('#pf-title').textContent='Agregar producto';$('#p-cancel').hidden=true;$('#p-save').textContent='Guardar producto'}
+function resetPForm(){editingCode=null;photo='';photoHD='';showPhoto();$('#pform').reset();$('#p-preview').value='—';$('#p-size').value='100ml';$('#p-pack').value='Original';$('#pf-title').textContent='Agregar producto';$('#p-cancel').hidden=true;$('#p-save').textContent='Guardar producto'}
 $('#p-cancel').onclick=resetPForm;
 function renderInv(){
   const el=$('#inv-table');
   if(!S.products.length){el.innerHTML='<div class="empty">Todavía no hay productos. Agregá el primero arriba ☝️</div>';return}
   el.innerHTML=`<table><thead><tr><th></th><th>Código</th><th>Producto</th><th class="num">Costo</th><th class="num">Precio</th><th class="num">Ganancia c/u*</th><th class="num">Disponible</th><th class="num">En camino</th><th></th></tr></thead><tbody>`+
   S.products.map(p=>{const t=onTransit(p.code),g=unitProfit(p);const im=safeImg(p.photo);return `<tr>
-    <td>${im?`<img class="thumb" src="${im}" alt="">`:'<div class="thumb-ph">🧴</div>'}</td>
+    <td>${im?`<img class="thumb zoomable" src="${im}" alt="" data-name="${esc(p.code+' '+p.name)}" title="Tocá para ver en grande">`:'<div class="thumb-ph">🧴</div>'}</td>
     <td><span class="code">${esc(p.code)}</span></td><td>${esc(p.name)}<br>${p.size?`<span class="tag pend">${esc(p.size)}</span> `:''}${p.pack?`<span class="tag">${esc(p.pack)}</span>`:''}</td>
     <td class="num">${money(p.cost)}</td><td class="num">${money(p.price)}</td>
     <td class="num ${g>=0?'pos':'neg'}">${money(g)}</td>
@@ -406,7 +509,7 @@ function renderInv(){
 }
 $('#inv-table').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;const p=S.products.find(x=>x.code===b.dataset.id);if(!p)return;
-  if(b.dataset.a==='edit'){editingCode=p.code;$('#p-name').value=p.name;$('#p-cost').value=p.cost;$('#p-price').value=p.price;$('#p-stock').value=p.stock;$('#p-size').value=p.size||'100ml';$('#p-pack').value=p.pack||'Original';photo=safeImg(p.photo);$('#p-file').value='';showPhoto();
+  if(b.dataset.a==='edit'){editingCode=p.code;$('#p-name').value=p.name;$('#p-cost').value=p.cost;$('#p-price').value=p.price;$('#p-stock').value=p.stock;$('#p-size').value=p.size||'100ml';$('#p-pack').value=p.pack||'Original';photo=safeImg(p.photo);photoHD='';$('#p-file').value='';showPhoto();
     $('#p-cost').dispatchEvent(new Event('input'));$('#pf-title').textContent='Editando '+p.code;$('#p-cancel').hidden=false;$('#p-save').textContent='Guardar cambios';scrollTo({top:0,behavior:'smooth'})}
   if(b.dataset.a==='del'&&await confirmD('Eliminar '+p.code+' · '+p.name+'. Las ventas ya hechas no se afectan.','Eliminar')){await guard(()=>DB.doc('products/'+p.code).delete())}
 };
@@ -455,7 +558,7 @@ function openSaleForm(){
   const itemsEl=$('#items');
   const addRow=()=>{
     const r=document.createElement('div');r.className='item-row';
-    r.innerHTML=`<div class="full"><input class="i-code" list="codes" placeholder="Código AL-001" autocomplete="off"><select class="i-sel" style="margin-top:6px"><option value="">— elegir producto —</option>${opts}</select><img class="i-thumb thumb" alt="" hidden style="margin-top:6px"></div>
+    r.innerHTML=`<div class="full"><input class="i-code" list="codes" placeholder="Código AL-001" autocomplete="off"><select class="i-sel" style="margin-top:6px"><option value="">— elegir producto —</option>${opts}</select><img class="i-thumb thumb zoomable" alt="" hidden style="margin-top:6px"></div>
       <div><label>Cant.</label><input class="i-qty" type="number" min="1" step="1" value="1"></div>
       <div><label>Precio</label><input class="i-price" readonly value="—"></div>
       <div><label>Subtotal</label><input class="i-sub" readonly value="—"></div>
