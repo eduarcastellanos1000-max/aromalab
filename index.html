@@ -99,6 +99,7 @@ section.sec{display:none}section.sec.on{display:block}
 }
 .post{border:2px solid var(--ink);border-radius:14px;background:#fffdf7;padding:14px;margin-bottom:16px;box-shadow:4px 4px 0 var(--ink);display:grid;grid-template-columns:200px 1fr;gap:14px}
 .post.paused{opacity:.55}
+textarea{width:100%;padding:10px 11px;border:2px solid var(--ink);border-radius:10px;background:#fff;font:500 15px var(--body);color:var(--ink);resize:vertical}
 .post img.pic{width:200px;height:200px;object-fit:cover;border-radius:12px;border:2px solid var(--ink);background:var(--paper2)}
 .post .txt{white-space:pre-wrap;background:#fff;border:2px dashed var(--line);border-radius:10px;padding:10px;margin:8px 0;font-size:14px}
 .post .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -161,6 +162,10 @@ section.sec{display:none}section.sec.on{display:block}
   <section id="t-posts" class="sec">
     <div class="row"><h2 class="sp">Publicaciones automáticas</h2></div>
     <div id="posts-pause" class="card"></div>
+    <div class="card"><h3>Datos fijos en todas las publicaciones</h3>
+      <p class="muted small" style="margin:0 0 8px">Esto se agrega siempre al texto, tal cual, antes de los hashtags. Ej: número, envíos, forma de pago.</p>
+      <textarea id="fixed-info" rows="4" placeholder="📦 Envíos gratis a todo el país&#10;💵 Pagás al recibir&#10;📲 WhatsApp: 7000 0000"></textarea>
+      <div class="row end" style="margin-top:8px"><button class="btn sm" id="fixed-save">Guardar</button></div></div>
     <div id="posts-today"></div>
     <div class="card"><h3>Historial</h3><div class="tw" id="posts-hist"></div></div>
   </section>
@@ -381,6 +386,7 @@ function renderPosts(){
   const open=S.posts.filter(p=>['pendiente','aprobada','error'].includes(p.status)&&p.date===today).length;
   $('#badge-posts').hidden=!open;$('#badge-posts').textContent=open;
   if(tab!=='posts')return;
+  const fi=$('#fixed-info');if(fi&&document.activeElement!==fi&&!fi.dataset.dirty)fi.value=S.auto.fixedInfo||'';
   $('#posts-pause').innerHTML=`<div class="pausebar">
     <div style="flex:1;min-width:200px"><b>${paused?'⏸ Publicaciones de HOY pausadas':'▶️ Publicaciones activas'}</b><br><span class="muted small">Horario: propuesta 7:30 am / 5:30 pm · sale 8:00 am / 6:00 pm · si nadie aprueba, se sube sola a las 8:15 / 6:15. Mañana se reanuda sola.</span></div>
     <button class="btn ${paused?'ok':'bad'}" data-a="pause">${paused?'Reanudar hoy':'Pausar las publicaciones de hoy'}</button>
@@ -406,6 +412,12 @@ function renderPosts(){
   const hist=S.posts.filter(p=>p.date!==today||p.status==='omitida').sort((a,b)=>b.id.localeCompare(a.id)).slice(0,30);
   $('#posts-hist').innerHTML=hist.length?'<table><thead><tr><th>Fecha</th><th>Hora</th><th>Artículo</th><th>Estado</th></tr></thead><tbody>'+hist.map(p=>`<tr><td>${fmtDate(p.date)}</td><td>${esc(SLOT_NAME[p.slot]||p.slot)}</td><td><span class="code">${esc(p.code)}</span> ${esc(p.name)}</td><td><span class="tag ${(POST_ST[p.status]||['pend'])[0]}">${(POST_ST[p.status]||[0,p.status])[1]}</span></td></tr>`).join('')+'</tbody></table>':'<div class="empty">Sin historial todavía.</div>';
 }
+$('#fixed-info').oninput=e=>{e.target.dataset.dirty='1'};
+$('#fixed-save').onclick=async()=>{
+  const v=$('#fixed-info').value.trim();
+  const ok=await guard(async()=>{await DB.doc('autopost/config').set({...S.auto,fixedInfo:v});return true});
+  if(ok){$('#fixed-info').dataset.dirty='';toast('Datos fijos guardados')}
+};
 $('#t-posts').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
   const id=b.closest('[data-id]')&&b.closest('[data-id]').dataset.id;
@@ -469,7 +481,7 @@ function compressImage(file,max=800,q=0.8){
 }
 $('#p-file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{photo=await compressImage(f);photoHD=await compressImage(f,1080,0.85);showPhoto()}catch(err){toast(err.message)}
+  try{photo=await compressImage(f);photoHD=await compressImage(f,1440,0.9);showPhoto()}catch(err){toast(err.message)}
 };
 $('#p-img-rm').onclick=()=>{photo='';photoHD='';$('#p-file').value='';showPhoto()};
 ['p-cost','p-price'].forEach(id=>$('#'+id).addEventListener('input',()=>{
@@ -504,7 +516,7 @@ function renderInv(){
   el.innerHTML=`<table><thead><tr><th></th><th>Código</th><th>Producto</th><th class="num">Costo</th><th class="num">Precio</th><th class="num">Ganancia c/u*</th><th class="num">Disponible</th><th class="num">En camino</th><th></th></tr></thead><tbody>`+
   S.products.map(p=>{const t=onTransit(p.code),g=unitProfit(p);const im=safeImg(p.photo);return `<tr>
     <td>${im?`<img class="thumb zoomable" src="${im}" alt="" data-name="${esc(p.code+' '+p.name)}" title="Tocá para ver en grande">`:'<div class="thumb-ph">🧴</div>'}</td>
-    <td><span class="code">${esc(p.code)}</span></td><td>${esc(p.name)}<br>${p.size?`<span class="tag pend">${esc(p.size)}</span> `:''}${p.pack?`<span class="tag">${esc(p.pack)}</span>`:''}</td>
+    <td><span class="code">${esc(p.code)}</span></td><td>${esc(p.name)}<br>${p.size?`<span class="tag pend">${esc(p.size)}</span> `:''}${p.pack?`<span class="tag">${esc(p.pack)}</span> `:''}${p.photoHD?'<span class="tag ok">📷 HD</span>':'<span class="tag bad" title="Editar y volver a elegir la foto">sin foto HD</span>'}</td>
     <td class="num">${money(p.cost)}</td><td class="num">${money(p.price)}</td>
     <td class="num ${g>=0?'pos':'neg'}">${money(g)}</td>
     <td class="num"><b ${p.stock<=2?'class="neg"':''}>${p.stock}</b></td><td class="num">${t||'—'}</td>
