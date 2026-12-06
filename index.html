@@ -368,7 +368,7 @@ async function postAction(action,id,extra){
   try{
     const {data:ss}=await SB.auth.getSession();const tk=ss&&ss.session&&ss.session.access_token;
     if(!tk)throw new Error('La sesión venció. Tocá Salir y volvé a entrar.');
-    const {data,error}=await SB.functions.invoke('autopost',{body:{action,id,...extra},headers:{Authorization:'Bearer '+tk}});
+    const {data,error}=await SB.functions.invoke('autopost',{body:{action,id,...extra},headers:{Authorization:'Bearer '+tk,apikey:cfg.anonKey}});
     if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}
     toast((data&&data.message)||'Listo');
   }catch(e){await alertD(e.message||'No se pudo completar. Revisá que la función autopost esté desplegada.')}
