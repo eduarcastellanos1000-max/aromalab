@@ -346,7 +346,7 @@ async function nextSeq(kind){
   const col=kind==='prod'?'products':'sales';
   const all=await DB.collection(col).get();
   const mx=all.docs.reduce((m,d)=>Math.max(m,parseInt(d.id.replace(/\D/g,''),10)||0),0);
-  const n=Math.max(cur,mx)+1;
+  const n=(kind==='prod'?mx:Math.max(cur,mx))+1;  // productos: reutiliza el número si se borró el último
   const next=Object.assign({},cs.exists?cs.data():{prod:0,inv:0},{[kind]:n});
   await cref.set(next);
   return n;
